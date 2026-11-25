@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: library-manager2
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  docker:
+    compose:
+      enabled: false
+  datasource:
+    url: jdbc:mysql://localhost:3306/sql_library
+    username: root
+    password: 1234
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+logging:
+  level:
+    org.denisborovkov.librarymanager2: INFO
+  pattern:
+    level: "%5p [requestId=%X{requestId:-}]"
