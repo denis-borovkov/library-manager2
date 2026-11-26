@@ -37,7 +37,6 @@ public class AuthController {
 
         Authentication authentication = authenticationManager.authenticate(token);
 
-
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }

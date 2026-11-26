@@ -1,10 +1,12 @@
 package org.denisborovkov.librarymanager2.model;
 
 import jakarta.persistence.*;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.denisborovkov.librarymanager2.enums.ReservationStatus;
+import org.denisborovkov.librarymanager2.exception.InvalidReservationStatusException;
+import org.denisborovkov.librarymanager2.exception.ReservationIsAlreadyExpiredException;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -13,7 +15,8 @@ import java.util.UUID;
 
 @Entity
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 @Table(name = "book_reservations")
 public class BookReservation {
 
@@ -37,22 +40,31 @@ public class BookReservation {
     private ReservationStatus reservationStatus;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime reservationDate;
+    private LocalDateTime createdAt;
 
     @Column(nullable = false)
-    private LocalDateTime reservedUntil;
+    private LocalDateTime expiresAt;
 
-    public BookReservation(User user, BookCopy bookCopy) {
+    public BookReservation(User user, BookCopy bookCopy, LocalDateTime now) {
         this.user = Objects.requireNonNull(user);
         this.bookCopy = Objects.requireNonNull(bookCopy);
         this.reservationStatus = ReservationStatus.ACTIVE;
-
-        this.reservationDate = LocalDateTime.now();
-        this.reservedUntil = reservationDate.plus(RESERVATION_DURATION);
+        this.createdAt = now;
+        this.expiresAt = now.plus(RESERVATION_DURATION);
     }
 
     public boolean isExpired(LocalDateTime now) {
         return reservationStatus == ReservationStatus.ACTIVE
-                && !reservedUntil.isAfter(now);
+                && !expiresAt.isAfter(now);
+    }
+
+    public void cancel(LocalDateTime now) {
+        if (reservationStatus != ReservationStatus.ACTIVE) {
+            throw new InvalidReservationStatusException();
+        }
+        if (isExpired(now)) {
+            throw new ReservationIsAlreadyExpiredException();
+        }
+        this.reservationStatus = ReservationStatus.CANCELLED;
     }
 }

@@ -3,7 +3,7 @@ package org.denisborovkov.librarymanager2.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.denisborovkov.librarymanager2.dto.loan.CreateLoanRequest;
-import org.denisborovkov.librarymanager2.dto.loan.LoanDto;
+import org.denisborovkov.librarymanager2.dto.loan.LoanDTO;
 import org.denisborovkov.librarymanager2.dto.loan.UpdateLoanPeriodRequest;
 import org.denisborovkov.librarymanager2.service.LoanService;
 import org.springframework.data.domain.Page;
@@ -25,23 +25,23 @@ public class LoanController {
 
     @PostMapping("/create")
     @ResponseStatus(HttpStatus.CREATED)
-    public LoanDto createLoan(@Valid @RequestBody CreateLoanRequest request) {
+    public LoanDTO createLoan(@Valid @RequestBody CreateLoanRequest request) {
         return loanService.createLoan(request);
     }
 
     @GetMapping("/{id}")
-    public LoanDto getLoan(@PathVariable UUID id) {
+    public LoanDTO getLoan(@PathVariable UUID id) {
         return loanService.getLoanById(id);
     }
 
     @GetMapping
-    public PagedModel<LoanDto> getLoanPage(Pageable pageable) {
-        Page<LoanDto> page = loanService.getLoanPage(pageable);
+    public PagedModel<LoanDTO> getLoanPage(Pageable pageable) {
+        Page<LoanDTO> page = loanService.getLoanPage(pageable);
         return new PagedModel<>(page);
     }
 
     @PatchMapping("/update")
-    public LoanDto updateLoanPeriod(@Valid @RequestBody UpdateLoanPeriodRequest request) {
+    public LoanDTO updateLoanPeriod(@Valid @RequestBody UpdateLoanPeriodRequest request) {
         return loanService.updateLoanPeriod(request);
     }
 }

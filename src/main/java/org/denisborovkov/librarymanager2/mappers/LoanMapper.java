@@ -1,7 +1,7 @@
 package org.denisborovkov.librarymanager2.mappers;
 
 import org.denisborovkov.librarymanager2.config.MappingConfig;
-import org.denisborovkov.librarymanager2.dto.loan.LoanDto;
+import org.denisborovkov.librarymanager2.dto.loan.LoanDTO;
 import org.denisborovkov.librarymanager2.model.BookCopy;
 import org.denisborovkov.librarymanager2.model.Loan;
 import org.denisborovkov.librarymanager2.model.User;
@@ -22,6 +22,6 @@ public interface LoanMapper {
     Loan toEntity(BookCopy bookCopy, User user, LocalDateTime borrowedAt, LocalDateTime dueAt);
 
     @Mapping(target = "bookCopyDTO", source = "bookCopy")
-    LoanDto toDto(Loan loan);
+    LoanDTO toDto(Loan loan);
 
 }

@@ -3,7 +3,7 @@ package org.denisborovkov.librarymanager2.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.denisborovkov.librarymanager2.dto.loan.CreateLoanRequest;
-import org.denisborovkov.librarymanager2.dto.loan.LoanDto;
+import org.denisborovkov.librarymanager2.dto.loan.LoanDTO;
 import org.denisborovkov.librarymanager2.dto.loan.UpdateLoanPeriodRequest;
 import org.denisborovkov.librarymanager2.enums.BookStatus;
 import org.denisborovkov.librarymanager2.enums.UserStatus;
@@ -37,7 +37,7 @@ public class LoanService {
     private final LoanMapper loanMapper;
 
     @Transactional
-    public LoanDto createLoan(CreateLoanRequest request) {
+    public LoanDTO createLoan(CreateLoanRequest request) {
 
         log.debug("Creating loan: bookId={}, userId={}, period={}",
                 request.bookId(), request.userId(), request.period());
@@ -84,7 +84,7 @@ public class LoanService {
     }
 
     @Transactional
-    public LoanDto returnLoan(UUID loanId) {
+    public LoanDTO returnLoan(UUID loanId) {
         log.debug("Returning loan: loanId={}", loanId);
 
         Loan loan = loanRepository.findById(loanId)
@@ -124,7 +124,7 @@ public class LoanService {
     }
 
     @Transactional(readOnly = true)
-    public LoanDto getLoanById(UUID uuid) {
+    public LoanDTO getLoanById(UUID uuid) {
         log.debug("Fetching loan: uuid={}", uuid);
 
         Loan loan = loanRepository.findById(uuid).orElseThrow(() -> {
@@ -136,14 +136,14 @@ public class LoanService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LoanDto> getLoanPage(Pageable pageable) {
+    public Page<LoanDTO> getLoanPage(Pageable pageable) {
         log.debug("Fetching loans: pageable={}", pageable);
 
         return loanRepository.findAll(pageable).map(loanMapper::toDto);
     }
 
     @Transactional
-    public LoanDto updateLoanPeriod(UpdateLoanPeriodRequest request) {
+    public LoanDTO updateLoanPeriod(UpdateLoanPeriodRequest request) {
         log.debug("Updating loan period: loanId={}", request.loanId());
 
         if (request.period() < 1 || request.period() > 30) {
