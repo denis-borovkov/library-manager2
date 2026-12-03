@@ -59,7 +59,7 @@ public class UserService {
     }
 
     @Transactional
-    @PreAuthorize("hasRole('ADMIN') or (#request.id() == principal.id and #request.userStatus() == null)")
+    @PreAuthorize("hasRole('ADMIN') or (#request.username() == principal.username and #request.userStatus() == null)")
     public UserDTO updateUser(UpdateUserRequest request) {
         log.debug("Updating user: userId={}", request.id());
 
