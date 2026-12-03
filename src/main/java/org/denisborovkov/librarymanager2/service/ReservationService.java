@@ -74,8 +74,10 @@ public class ReservationService {
 
         bookCopy.setBookStatus(BookStatus.RESERVED);
         bookReservationRepository.save(reservation);
+
         log.info("Reservation created: reservationId={}, copyId={}, userId={}",
                 reservation.getUuid(), request.bookCopyId(), user.getId());
+
         return reservationMapper.toDTO(reservation);
     }
 
@@ -139,7 +141,11 @@ public class ReservationService {
         log.debug("Checking active reservations for expiration");
 
         LocalDateTime now = LocalDateTime.now();
-        for (UUID id : bookReservationRepository.findExpiredReservationIds(ReservationStatus.ACTIVE, now)) {
+
+        List<UUID> expiredReservations = bookReservationRepository.findExpiredReservationIds(
+                ReservationStatus.ACTIVE, now);
+
+        for (UUID id : expiredReservations) {
             BookReservation reservation = bookReservationRepository.findByIdForUpdate(id).orElse(null);
             if (reservation == null || !reservation.isExpired(now)) {
                 continue;
