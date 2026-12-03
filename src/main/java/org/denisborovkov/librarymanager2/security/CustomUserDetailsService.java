@@ -1,7 +1,6 @@
 package org.denisborovkov.librarymanager2.security;
 
 import lombok.RequiredArgsConstructor;
-import org.denisborovkov.librarymanager2.model.User;
 import org.denisborovkov.librarymanager2.repository.UserRepository;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,13 +19,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     @NullMarked
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) {
-        User user = userRepository.findUserByUsername(username)
+        return userRepository.findUserByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername())
-                .password(user.getPassword())
-                .roles(user.getRole().name())
-                .build();
     }
 }

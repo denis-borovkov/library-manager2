@@ -56,7 +56,7 @@ public class LoanService {
 
         if (user.getUserStatus() != UserStatus.ACTIVE) {
             log.warn("Loan creation rejected: userId={}, status={}", user.getId(), user.getUserStatus());
-            throw new InvalidUserStateException("Deleted or inactive user cannot borrow books");
+            throw new InvalidUserStateException();
         }
 
         BookCopy bookCopy = bookCopyRepository
@@ -99,7 +99,7 @@ public class LoanService {
                     loan.getReturnedAt()
             );
             throw new LoanAlreadyReturnedException(
-                    "Loan has already been returned"
+                    "loan.already.returned"
             );
         }
         Long bookCopyId = loan.getBookCopy().getId();
@@ -160,7 +160,7 @@ public class LoanService {
         if (loan.getReturnedAt() != null) {
             log.warn("Loan extension rejected: loanId={}, already returned", loan.getId());
             throw new LoanAlreadyReturnedException(
-                    "Cannot update period of a completed loan");
+                    "loan.completed.update");
         }
 
         LocalDateTime previousDueAt = loan.getDueAt();

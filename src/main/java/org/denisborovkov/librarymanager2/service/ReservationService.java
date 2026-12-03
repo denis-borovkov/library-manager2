@@ -2,7 +2,7 @@ package org.denisborovkov.librarymanager2.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.denisborovkov.librarymanager2.CurrentUserProvider;
+import org.denisborovkov.librarymanager2.security.CurrentUserProvider;
 import org.denisborovkov.librarymanager2.dto.BookReservationRequest;
 import org.denisborovkov.librarymanager2.dto.reservation.ReservationDTO;
 import org.denisborovkov.librarymanager2.enums.BookStatus;
@@ -39,14 +39,23 @@ public class ReservationService {
     @Transactional
     public ReservationDTO createReservation(String username, BookReservationRequest request) {
 
+        log.debug("Creating reservation: copyId={}", request.bookCopyId());
+
         User user = userRepository.findUserByUsername(username)
-                .orElseThrow(UserNotFoundException::new);
+                .orElseThrow(() -> {
+                    log.warn("Reservation creation rejected: user not found, copyId={}", request.bookCopyId());
+                    return new UserNotFoundException();
+                });
 
         BookCopy bookCopy = bookCopyRepository
                 .findByIdForUpdate(request.bookCopyId())
-                .orElseThrow(BookCopyNotAvailableException::new);
+                .orElseThrow(() -> {
+                    log.warn("Reservation creation rejected: copy not found, copyId={}", request.bookCopyId());
+                    return new BookCopyNotAvailableException();
+                });
 
         if (bookCopy.getBookStatus() != BookStatus.AVAILABLE) {
+            log.warn("Reservation creation rejected: copyId={}, status={}", request.bookCopyId(), bookCopy.getBookStatus());
             throw new BookCopyNotAvailableException();
         }
 
@@ -56,6 +65,7 @@ public class ReservationService {
                         List.of(ReservationStatus.ACTIVE));
 
         if (alreadyReserved) {
+            log.warn("Reservation creation rejected: active reservation exists, copyId={}", request.bookCopyId());
             throw new BookCopyAlreadyReservedException();
         }
 
@@ -64,6 +74,8 @@ public class ReservationService {
 
         bookCopy.setBookStatus(BookStatus.RESERVED);
         bookReservationRepository.save(reservation);
+        log.info("Reservation created: reservationId={}, copyId={}, userId={}",
+                reservation.getUuid(), request.bookCopyId(), user.getId());
         return reservationMapper.toDTO(reservation);
     }
 
@@ -74,7 +86,8 @@ public class ReservationService {
 
         BookReservation reservation = bookReservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> {
-                            log.warn("Reservation cancellation rejected: reservation not found, reservationId={}", reservationId);
+                            log.warn("Reservation cancellation rejected: reservation not found, reservationId={}",
+                                    reservationId);
                             return new ReservationNotFoundException();
                         }
                 );
@@ -93,12 +106,14 @@ public class ReservationService {
         }
 
         if (reservation.getReservationStatus() != ReservationStatus.ACTIVE) {
-            log.warn("Reservation cancellation rejected: invalid reservation status, reservationId={}", reservationId);
+            log.warn("Reservation cancellation rejected: invalid reservation status, reservationId={}",
+                    reservationId);
             throw new InvalidReservationStatusException();
         }
 
         if (reservation.isExpired(now)) {
-            log.warn("Reservation cancellation rejected: reservation is already expired, reservationId={}", reservationId);
+            log.warn("Reservation cancellation rejected: reservation is already expired, reservationId={}",
+                    reservationId);
             throw new ReservationIsAlreadyExpiredException();
         }
 
@@ -114,19 +129,29 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public Page<ReservationDTO> getReservationsPage(Pageable pageable) {
+        log.debug("Fetching reservations: pageable={}", pageable);
         return bookReservationRepository.findAll(pageable)
                 .map(reservationMapper::toDTO);
     }
 
     @Transactional
     public void expireReservations() {
+        log.debug("Checking active reservations for expiration");
+
         LocalDateTime now = LocalDateTime.now();
+        for (UUID id : bookReservationRepository.findExpiredReservationIds(ReservationStatus.ACTIVE, now)) {
+            BookReservation reservation = bookReservationRepository.findByIdForUpdate(id).orElse(null);
+            if (reservation == null || !reservation.isExpired(now)) {
+                continue;
+            }
 
-        List<BookReservation> reservations =
-                bookReservationRepository.findExpiredReservations(
-                        ReservationStatus.ACTIVE, now);
-
-        reservations.forEach(reservation ->
-                reservation.setReservationStatus(ReservationStatus.EXPIRED));
+            BookCopy copy = bookCopyRepository.findByIdForUpdate(reservation.getBookCopy().getId())
+                    .orElseThrow(BookCopyNotAvailableException::new);
+            reservation.setReservationStatus(ReservationStatus.EXPIRED);
+            if (copy.getBookStatus() == BookStatus.RESERVED) {
+                copy.setBookStatus(BookStatus.AVAILABLE);
+            }
+            log.info("Reservation expired: reservationId={}, copyId={}", id, copy.getId());
+        }
     }
 }

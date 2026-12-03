@@ -12,6 +12,7 @@ import org.denisborovkov.librarymanager2.model.User;
 import org.denisborovkov.librarymanager2.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,7 @@ public class UserService {
         log.debug("Creating user");
 
         User user = userMapper.toUserEntity(request);
-        user.setPassword(hashPassword(request.password()));
+        user.setPassword(passwordEncoder.encode(request.password()));
         User savedUser = userRepository.save(user);
 
         log.info("User saved: userId={}", savedUser.getId());
@@ -58,6 +59,7 @@ public class UserService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or (#request.id() == principal.id and #request.userStatus() == null)")
     public UserDTO updateUser(UpdateUserRequest request) {
         log.debug("Updating user: userId={}", request.id());
 
@@ -66,6 +68,7 @@ public class UserService {
             return new UserNotFoundException();
         });
 
+        user.setPassword(passwordEncoder.encode(request.password()));
         userMapper.updateEntity(request, user);
         log.info("User updated: userId={}, status={}", user.getId(), user.getUserStatus());
 
@@ -73,6 +76,7 @@ public class UserService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteUserById(Long id) {
         log.debug("Deleting user: userId={}", id);
 
@@ -83,9 +87,5 @@ public class UserService {
         user.setUserStatus(UserStatus.DELETED);
 
         log.info("User marked as deleted: userId={}", id);
-    }
-
-    private String hashPassword(String plainPassword) {
-        return passwordEncoder.encode(plainPassword);
     }
 }

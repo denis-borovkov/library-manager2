@@ -1,6 +1,6 @@
-package org.denisborovkov.librarymanager2;
+package org.denisborovkov.librarymanager2.security;
 
-import org.denisborovkov.librarymanager2.security.CustomUserDetails;
+import org.denisborovkov.librarymanager2.model.CustomUserDetails;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;

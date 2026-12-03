@@ -8,7 +8,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import javax.security.sasl.AuthenticationException;
+import org.springframework.security.core.AuthenticationException;
 import java.util.Locale;
 
 @RestControllerAdvice
@@ -24,7 +24,8 @@ public class GlobalExceptionHandler {
 
         return buildProblem(
                 HttpStatus.UNAUTHORIZED,
-                exception.getMessage(),
+                "error.unauthorized",
+                "authentication.failed",
                 locale);
     }
 
@@ -35,6 +36,7 @@ public class GlobalExceptionHandler {
     ) {
         return buildProblem(
                 HttpStatus.NOT_FOUND,
+                "error.not.found",
                 exception.getMessage(),
                 locale
         );
@@ -46,6 +48,7 @@ public class GlobalExceptionHandler {
             Locale locale) {
         return buildProblem(
                 HttpStatus.BAD_REQUEST,
+                "error.bad.request",
                 exception.getMessage(),
                 locale
         );
@@ -53,16 +56,17 @@ public class GlobalExceptionHandler {
 
     private ProblemDetail buildProblem(
             HttpStatus status,
-            String messageKey,
+            String titleKey,
+            String detailKey,
             Locale locale) {
 
         ProblemDetail problem = ProblemDetail.forStatus(status);
 
         problem.setTitle(messageSource.getMessage(
-                messageKey + ".title", null, locale));
+                titleKey, null, locale));
 
         problem.setDetail(messageSource.getMessage(
-                messageKey + ".detail", null, locale));
+                detailKey, null, locale));
 
         return problem;
     }

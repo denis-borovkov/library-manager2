@@ -13,6 +13,7 @@ import java.util.UUID;
 
 @Repository
 public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<BookCopy> findFirstByBookIdAndBookStatus(
             UUID bookId,
             BookStatus bookStatus
