@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import org.denisborovkov.librarymanager2.enums.ReservationStatus;
 import org.denisborovkov.librarymanager2.model.BookCopy;
 import org.denisborovkov.librarymanager2.model.BookReservation;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -43,5 +44,6 @@ public interface BookReservationRepository extends JpaRepository<BookReservation
             """)
     Optional<BookReservation> findByIdForUpdate(UUID reservationId);
 
+    @NullMarked
     Page<BookReservation> findAll(Pageable pageable);
 }

@@ -19,7 +19,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthenticationException(
-            AuthenticationException exception,
             Locale locale) {
 
         return buildProblem(

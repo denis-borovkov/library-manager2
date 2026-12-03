@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.denisborovkov.librarymanager2.enums.UserRole;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.denisborovkov.librarymanager2.enums.UserStatus;
 import org.springframework.security.core.GrantedAuthority;
@@ -30,6 +31,7 @@ public abstract class CustomUserDetails implements UserDetails {
     private UserRole role = UserRole.USER;
 
     @Override
+    @NullMarked
     public List<GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
     }
