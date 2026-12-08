@@ -5,5 +5,5 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-public record UpdateBookRequest(@NotNull UUID id, @NotBlank String title, @NotBlank String author) {
+public record UpdateBookRequest(@NotBlank String title, @NotBlank String author) {
 }

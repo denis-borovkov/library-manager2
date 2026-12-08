@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record ReservationDTO(UUID uuid,
                              Long bookCopyId,
-                             ReservationStatus status,
+                             ReservationStatus reservationStatus,
                              LocalDateTime createdAt,
                              LocalDateTime expiresAt) {
 }

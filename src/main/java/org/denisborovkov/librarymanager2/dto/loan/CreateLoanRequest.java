@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public record CreateLoanRequest(
         @NotNull UUID bookId,
-        @NotNull Long userId,
+        @NotNull UUID readerId,
         @NotNull @Min(1) @Max(30) Integer period) {
 }

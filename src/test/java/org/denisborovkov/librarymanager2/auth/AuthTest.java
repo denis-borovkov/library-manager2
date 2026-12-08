@@ -1,8 +1,11 @@
 package org.denisborovkov.librarymanager2.auth;
 
+import java.util.UUID;
+
+import org.denisborovkov.librarymanager2.enums.ReaderStatus;
 import org.denisborovkov.librarymanager2.model.CustomUserDetails;
-import org.denisborovkov.librarymanager2.model.User;
-import org.denisborovkov.librarymanager2.repository.UserRepository;
+import org.denisborovkov.librarymanager2.model.Reader;
+import org.denisborovkov.librarymanager2.repository.ReaderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +37,7 @@ public class AuthTest {
     private AuthenticationManager authenticationManager;
 
     @Autowired
-    private UserRepository userRepository;
+    private ReaderRepository readerRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -43,22 +46,25 @@ public class AuthTest {
     private WebApplicationContext context;
 
     private MockMvc mvc;
-    private User reader;
+    private Reader reader;
 
     @BeforeEach
-    void saveTestUser() {
-        User user = new User();
-        user.setUsername("test");
-        user.setPassword(
+    void saveTestReader() {
+        Reader reader = new Reader();
+        reader.setFirstName("Test");
+        reader.setLastName("Reader");
+        reader.setEmail("reader@example.com");
+        reader.getUserAccount().setUsername("test");
+        reader.getUserAccount().setPassword(
                 passwordEncoder.encode(
                         "password")
         );
-        reader = userRepository.save(user);
+        this.reader = readerRepository.save(reader);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
     @Test
-    void shouldAuthenticateExistingUser() {
+    void shouldAuthenticateExistingReader() {
 
         Authentication token =
                 UsernamePasswordAuthenticationToken
@@ -70,7 +76,7 @@ public class AuthTest {
 
         assertTrue(result.isAuthenticated());
         CustomUserDetails principal = assertInstanceOf(CustomUserDetails.class, result.getPrincipal());
-        assertNotNull(principal.getId());
+        assertEquals(reader.getUserAccount().getId(), principal.getAccountId());
         assertEquals("test", result.getName());
     }
 
@@ -89,7 +95,7 @@ public class AuthTest {
     @Test
     void readerCanUpdateOwnCredentialsAndKeepActiveStatus() throws Exception {
         var session = login("password");
-        mvc.perform(patch("/api/v1/users/update").session(session).with(csrf())
+        mvc.perform(patch("/api/v1/readers/update").session(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(profile(reader.getId(), "")))
                 .andExpect(status().isOk());
         login("updated");
@@ -97,25 +103,28 @@ public class AuthTest {
 
     @Test
     void readerCannotUpdateAnotherAccountOrSetAccountStatus() throws Exception {
-        User other = new User();
-        other.setUsername("other");
-        other.setPassword(passwordEncoder.encode("original"));
-        userRepository.save(other);
+        Reader other = new Reader();
+        other.setFirstName("Test");
+        other.setLastName("Reader");
+        other.setEmail("other@example.com");
+        other.getUserAccount().setUsername("other");
+        other.getUserAccount().setPassword(passwordEncoder.encode("original"));
+        readerRepository.save(other);
         var session = login("password");
 
-        mvc.perform(patch("/api/v1/users/update").session(session).with(csrf())
+        mvc.perform(patch("/api/v1/readers/update").session(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(profile(other.getId(), "")))
                 .andExpect(status().isForbidden());
-        mvc.perform(patch("/api/v1/users/update").session(session).with(csrf())
+        mvc.perform(patch("/api/v1/readers/update").session(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profile(reader.getId(), ",\"userStatus\":\"INACTIVE\"")))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/users/delete").session(session).with(csrf())
+        mvc.perform(delete("/api/v1/readers/delete").session(session).with(csrf())
                         .param("id", other.getId().toString()))
                 .andExpect(status().isForbidden());
-        assertTrue(passwordEncoder.matches("original", other.getPassword()));
-        assertTrue(other.isEnabled());
-        assertTrue(reader.isEnabled());
+        assertTrue(passwordEncoder.matches("original", other.getUserAccount().getPassword()));
+        assertEquals(ReaderStatus.ACTIVE, other.getUserAccount().getReaderStatus());
+        assertEquals(ReaderStatus.ACTIVE, reader.getUserAccount().getReaderStatus());
     }
 
     private MockHttpSession login(String password) throws Exception {
@@ -127,9 +136,9 @@ public class AuthTest {
                 .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
     }
 
-    private String profile(Long id, String statusField) {
+    private String profile(UUID id, String statusField) {
         return """
-                {"id":%d,"username":"test","password":"updated","firstName":"Updated","lastName":"Reader"%s}
+                {"id":"%s","username":"test","password":"updated","firstName":"Updated","lastName":"Reader"%s}
                 """.formatted(id, statusField);
     }
 }

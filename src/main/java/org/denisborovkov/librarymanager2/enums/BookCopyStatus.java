@@ -1,5 +1,5 @@
 package org.denisborovkov.librarymanager2.enums;
 
-public enum BookStatus {
+public enum BookCopyStatus {
     AVAILABLE, RESERVED, LOANED, DELETED
 }

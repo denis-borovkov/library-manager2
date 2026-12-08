@@ -24,8 +24,8 @@ public class Loan {
     private BookCopy bookCopy;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @JoinColumn(name = "reader_id", nullable = false)
+    private Reader reader;
 
     @Column(nullable = false)
     private LocalDateTime borrowedAt;

@@ -3,8 +3,7 @@ package org.denisborovkov.librarymanager2.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.denisborovkov.librarymanager2.dto.book.*;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataResponse;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataRequest;
+import org.denisborovkov.librarymanager2.dto.metadata.BookMetadataDTO;
 import org.denisborovkov.librarymanager2.service.BookService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,9 +22,9 @@ public class BookController {
 
     private final BookService bookService;
 
-    @PostMapping("/create")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CreateBookResponse createBookResponse(
+    public BookDTO createBookResponse(
             @RequestBody @Valid CreateBookRequest request) {
         return bookService.createBook(request);
     }
@@ -41,21 +40,15 @@ public class BookController {
         return new PagedModel<>(page);
     }
 
-    @PatchMapping("/update")
-    public UpdateBookResponse updateBookResponse(
-            @RequestBody @Valid UpdateBookRequest request) {
-        return bookService.updateBook(request);
+    @PatchMapping("/{id}")
+    public BookDTO updateBook(@PathVariable UUID id,
+                              @RequestBody @Valid UpdateBookRequest request) {
+        return bookService.updateBook(id, request);
     }
 
-    @PatchMapping("/metadata/update")
-    public UpdateMetadataResponse updateBookMetadata(
-            @RequestBody @Valid UpdateMetadataRequest request) {
-        return bookService.updateBookMetadata(request);
-    }
-
-    @DeleteMapping("/delete/{uuid}")
+    @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteBook(@PathVariable UUID uuid) {
-        bookService.deleteBook(uuid);
+    public void deleteBook(@PathVariable UUID id) {
+        bookService.deleteBook(id);
     }
 }

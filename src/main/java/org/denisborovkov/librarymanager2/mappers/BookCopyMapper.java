@@ -8,6 +8,7 @@ import org.mapstruct.Mapping;
 
 @Mapper(config = MappingConfig.class, uses = BookMapper.class)
 public interface BookCopyMapper {
+
     @Mapping(target = "bookDTO", source = "book")
     BookCopyDTO toDto(BookCopy bookCopy);
 }

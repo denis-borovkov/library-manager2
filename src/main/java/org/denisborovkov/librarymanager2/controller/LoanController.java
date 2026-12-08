@@ -23,10 +23,15 @@ public class LoanController {
 
     private final LoanService loanService;
 
-    @PostMapping("/create")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LoanDTO createLoan(@Valid @RequestBody CreateLoanRequest request) {
         return loanService.createLoan(request);
+    }
+
+    @PostMapping("/{id}")
+    public LoanDTO returnLoan(@PathVariable UUID id) {
+        return loanService.returnLoan(id);
     }
 
     @GetMapping("/{id}")
@@ -40,7 +45,7 @@ public class LoanController {
         return new PagedModel<>(page);
     }
 
-    @PatchMapping("/update")
+    @PatchMapping
     public LoanDTO updateLoanPeriod(@Valid @RequestBody UpdateLoanPeriodRequest request) {
         return loanService.updateLoanPeriod(request);
     }

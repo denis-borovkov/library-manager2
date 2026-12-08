@@ -3,7 +3,7 @@ package org.denisborovkov.librarymanager2;
 import org.denisborovkov.librarymanager2.dto.BookReservationRequest;
 import org.denisborovkov.librarymanager2.dto.book.CreateBookRequest;
 import org.denisborovkov.librarymanager2.dto.loan.CreateLoanRequest;
-import org.denisborovkov.librarymanager2.dto.user.CreateUserRequest;
+import org.denisborovkov.librarymanager2.dto.reader.CreateReaderRequest;
 import org.denisborovkov.librarymanager2.enums.*;
 import org.denisborovkov.librarymanager2.exception.BookCopyNotAvailableException;
 import org.denisborovkov.librarymanager2.model.*;
@@ -34,19 +34,20 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// No enclosing test transaction: verify committed state and transaction rollback.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:api-integration-tests;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000")
 class ApiIntegrationTests {
     @Autowired WebApplicationContext context;
     @Autowired BookService bookService;
-    @Autowired UserService userService;
+    @Autowired
+    ReaderService readerService;
     @Autowired LoanService loanService;
     @Autowired ReservationService reservationService;
     @Autowired BookReservationRepository reservations;
     @Autowired BookRepository books;
     @Autowired BookCopyRepository copies;
     @Autowired LoanRepository loans;
-    @Autowired UserRepository users;
+    @Autowired
+    ReaderRepository readers;
     @Autowired PlatformTransactionManager transactionManager;
     private MockMvc mvc;
 
@@ -55,7 +56,7 @@ class ApiIntegrationTests {
         reservations.deleteAll();
         loans.deleteAll();
         books.deleteAll();
-        users.deleteAll();
+        readers.deleteAll();
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .defaultRequest(get("/").with(user("staff").roles("ADMIN")).with(csrf()))
                 .apply(springSecurity()).build();
@@ -64,15 +65,15 @@ class ApiIntegrationTests {
     static Stream<Arguments> invalidRequests() {
         String id = UUID.randomUUID().toString();
         return Stream.of(
-                Arguments.of("/api/books/create", "{\"title\":\" \",\"author\":\"Author\",\"quantity\":1,\"pageCount\":100}"),
-                Arguments.of("/api/books/create", "{\"title\":\"Title\",\"author\":\"\",\"quantity\":1,\"pageCount\":100}"),
-                Arguments.of("/api/books/create", "{\"title\":\"Title\",\"author\":\"Author\",\"quantity\":1,\"pageCount\":-1}"),
-                Arguments.of("/api/v1/users/create", "{\"firstName\":\"\",\"lastName\":\"Reader\",\"email\":\"a@example.com\"}"),
-                Arguments.of("/api/v1/users/create", "{\"firstName\":\"First\",\"lastName\":\"Reader\",\"email\":\"invalid\"}"),
-                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"userId\":1}"),
-                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"userId\":1,\"period\":0}"),
-                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"userId\":1,\"period\":31}"),
-                Arguments.of("/api/v1/loans/create", "{\"userId\":1,\"period\":7}"),
+                Arguments.of("/api/books", "{\"title\":\" \",\"author\":\"Author\",\"quantity\":1,\"pageCount\":100}"),
+                Arguments.of("/api/books", "{\"title\":\"Title\",\"author\":\"\",\"quantity\":1,\"pageCount\":100}"),
+                Arguments.of("/api/books", "{\"title\":\"Title\",\"author\":\"Author\",\"quantity\":1,\"pageCount\":-1}"),
+                Arguments.of("/api/v1/readers/create", "{\"firstName\":\"\",\"lastName\":\"Reader\",\"email\":\"a@example.com\"}"),
+                Arguments.of("/api/v1/readers/create", "{\"firstName\":\"First\",\"lastName\":\"Reader\",\"email\":\"invalid\"}"),
+                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"readerId\":\"" + id + "\"}"),
+                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"readerId\":\"" + id + "\",\"period\":0}"),
+                Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"readerId\":\"" + id + "\",\"period\":31}"),
+                Arguments.of("/api/v1/loans/create", "{\"readerId\":\"" + id + "\",\"period\":7}"),
                 Arguments.of("/api/v1/loans/create", "{\"bookId\":\"" + id + "\",\"period\":7}"));
     }
 
@@ -83,7 +84,7 @@ class ApiIntegrationTests {
                 .andExpect(status().isBadRequest());
         assertThat(books.count()).isZero();
         assertThat(copies.count()).isZero();
-        assertThat(users.count()).isZero();
+        assertThat(readers.count()).isZero();
         assertThat(loans.count()).isZero();
     }
 
@@ -99,9 +100,9 @@ class ApiIntegrationTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/books/", "/api/v1/loans/", "/api/v1/users/user/"})
+    @ValueSource(strings = {"/api/books/", "/api/v1/loans/", "/api/v1/readers/reader/"})
     void missingResourceReturnsProblemDetail(String path) throws Exception {
-        String id = path.contains("users") ? "999999" : UUID.randomUUID().toString();
+        String id = UUID.randomUUID().toString();
         mvc.perform(get(path + id)).andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -117,62 +118,59 @@ class ApiIntegrationTests {
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserStatus.class, names = {"INACTIVE", "DELETED"})
-    void rejectedUserStateReturnsProblemDetailAndLeavesCopyAvailable(UserStatus state) throws Exception {
+    @EnumSource(value = ReaderStatus.class, names = {"INACTIVE", "DELETED"})
+    void rejectedReaderStateReturnsProblemDetailAndLeavesCopyAvailable(ReaderStatus state) throws Exception {
         UUID bookId = createBook("Book", 1);
-        long userId = createUser();
-        User user = users.findById(userId).orElseThrow();
-        user.setUserStatus(state);
-        users.save(user);
+        UUID readerId = createReader();
+        readerService.changeReaderStatus(readerId, state);
         mvc.perform(post("/api/v1/loans/create").contentType(MediaType.APPLICATION_JSON)
-                        .content(loanJson(bookId, userId)))
+                        .content(loanJson(bookId, readerId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.title").value("Bad request"));
         assertThat(loans.count()).isZero();
         assertThat(copies.findAll()).singleElement()
-                .extracting(BookCopy::getBookStatus).isEqualTo(BookStatus.AVAILABLE);
+                .extracting(BookCopy::getBookCopyStatus).isEqualTo(BookCopyStatus.AVAILABLE);
     }
 
     @Test
     void missingBorrowerRollsBackWithoutReservingCopy() throws Exception {
         UUID bookId = createBook("Book", 1);
         mvc.perform(post("/api/v1/loans/create").contentType(MediaType.APPLICATION_JSON)
-                        .content(loanJson(bookId, 999999L)))
+                        .content(loanJson(bookId, UUID.randomUUID())))
                 .andExpect(status().isNotFound());
         assertThat(loans.count()).isZero();
         assertThat(copies.findAll()).singleElement()
-                .extracting(BookCopy::getBookStatus).isEqualTo(BookStatus.AVAILABLE);
+                .extracting(BookCopy::getBookCopyStatus).isEqualTo(BookCopyStatus.AVAILABLE);
     }
 
     @Test
     void rollbackAfterLoanCreationRestoresCopyAvailability() {
         UUID bookId = createBook("Rollback", 1);
-        long userId = createUser();
+        UUID readerId = createReader();
         var transaction = new TransactionTemplate(transactionManager);
         assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-            loanService.createLoan(new CreateLoanRequest(bookId, userId, 7));
+            loanService.createLoan(new CreateLoanRequest(bookId, readerId, 7));
             loans.flush();
             throw new IllegalStateException("Abort transaction");
         })).isInstanceOf(IllegalStateException.class).hasMessage("Abort transaction");
         assertThat(loans.count()).isZero();
         assertThat(copies.findAll()).singleElement()
-                .extracting(BookCopy::getBookStatus).isEqualTo(BookStatus.AVAILABLE);
-        assertThat(loanService.createLoan(new CreateLoanRequest(bookId, userId, 7)).id()).isNotNull();
+                .extracting(BookCopy::getBookCopyStatus).isEqualTo(BookCopyStatus.AVAILABLE);
+        assertThat(loanService.createLoan(new CreateLoanRequest(bookId, readerId, 7)).id()).isNotNull();
     }
 
     @Test
     void exhaustedBookReturns404AndRetainsOriginalLoan() throws Exception {
         UUID loanId = borrow();
         BookCopy copy = copies.findAll().getFirst();
-        // Use scalar IDs obtained through the service response, avoiding detached associations.
         var original = loanService.getLoanById(loanId);
         mvc.perform(post("/api/v1/loans/create").contentType(MediaType.APPLICATION_JSON)
-                        .content(loanJson(original.bookCopyDTO().bookDTO().id(), original.user().id())))
+                        .content(loanJson(original.bookCopyDTO().bookDTO().id(), original.reader().id())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Available book copies not found"));
         assertThat(loans.count()).isEqualTo(1);
-        assertThat(copies.findById(copy.getId()).orElseThrow().getBookStatus()).isEqualTo(BookStatus.LOANED);
+        assertThat(copies.findById(copy.getId()).orElseThrow().getBookCopyStatus()).isEqualTo(BookCopyStatus.LOANED);
     }
 
     @Test
@@ -206,12 +204,13 @@ class ApiIntegrationTests {
     }
 
     @Test
-    void userDeletionPersistsSoftDeleteAndPreventsFurtherBorrowing() throws Exception {
-        long id = createUser();
-        mvc.perform(delete("/api/v1/users/delete").param("id", Long.toString(id)))
+    void readerDeletionPersistsSoftDeleteAndPreventsFurtherBorrowing() throws Exception {
+        UUID id = createReader();
+        mvc.perform(delete("/api/v1/readers/delete").param("id", id.toString()))
                 .andExpect(status().isNoContent());
-        assertThat(users.findById(id)).isPresent().get()
-                .extracting(User::getUserStatus).isEqualTo(UserStatus.DELETED);
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx ->
+                assertThat(readers.findById(id).orElseThrow().getUserAccount().getReaderStatus())
+                        .isEqualTo(ReaderStatus.DELETED));
         UUID bookId = createBook("Book", 1);
         mvc.perform(post("/api/v1/loans/create").contentType(MediaType.APPLICATION_JSON)
                         .content(loanJson(bookId, id)))
@@ -234,8 +233,8 @@ class ApiIntegrationTests {
     }
 
     @Test
-    void emptyLoanAndUserPagesSerializeWithoutEntities() throws Exception {
-        for (String path : List.of("/api/v1/loans", "/api/v1/users")) {
+    void emptyLoanAndReaderPagesSerializeWithoutEntities() throws Exception {
+        for (String path : List.of("/api/v1/loans", "/api/v1/readers")) {
             mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.content").isEmpty())
                     .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -246,19 +245,19 @@ class ApiIntegrationTests {
     @ValueSource(ints = {1, 2})
     void concurrentBorrowersCannotLoanTheSameCopy(int quantity) throws Exception {
         UUID bookId = createBook("Shared", quantity);
-        long firstUser = createUser();
-        long secondUser = createUser();
+        UUID firstReader = createReader();
+        UUID secondReader = createReader("second");
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
             List<Future<Boolean>> results = new ArrayList<>();
-            for (long userId : List.of(firstUser, secondUser)) {
+            for (UUID readerId : List.of(firstReader, secondReader)) {
                 results.add(executor.submit(() -> {
                     ready.countDown();
                     if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Start timed out");
                     try {
-                        loanService.createLoan(new CreateLoanRequest(bookId, userId, 7));
+                        loanService.createLoan(new CreateLoanRequest(bookId, readerId, 7));
                         return true;
                     } catch (BookCopyNotAvailableException expected) {
                         return false;
@@ -274,7 +273,7 @@ class ApiIntegrationTests {
             assertThat(successes).isEqualTo(quantity);
             assertThat(loans.count()).isEqualTo(quantity);
             assertThat(copies.findAll()).hasSize(quantity).allSatisfy(copy ->
-                    assertThat(copy.getBookStatus()).isEqualTo(BookStatus.LOANED));
+                    assertThat(copy.getBookCopyStatus()).isEqualTo(BookCopyStatus.LOANED));
             // Hibernate exposes proxy identifiers without initializing detached associations.
             var copyIds = loans.findAll().stream().map(loan -> loan.getBookCopy().getId()).toList();
             assertThat(copyIds).doesNotHaveDuplicates();
@@ -286,41 +285,45 @@ class ApiIntegrationTests {
     }
 
     @ParameterizedTest
-    @EnumSource(value = BookStatus.class, names = {"RESERVED", "LOANED"})
-    void expirationOnlyReleasesReservedCopies(BookStatus currentStatus) {
+    @EnumSource(value = BookCopyStatus.class, names = {"RESERVED", "LOANED"})
+    void expirationOnlyReleasesReservedCopies(BookCopyStatus currentStatus) {
         createBook("Reserved book", 1);
-        createUser();
+        createReader();
         Long copyId = copies.findAll().getFirst().getId();
         var dto = reservationService.createReservation("test", new BookReservationRequest(copyId));
         assertThat(dto.bookCopyId()).isEqualTo(copyId);
-        assertThat(dto.status()).isEqualTo(ReservationStatus.ACTIVE);
+        assertThat(dto.reservationStatus()).isEqualTo(ReservationStatus.ACTIVE);
 
         new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
             var reservation = reservations.findById(dto.uuid()).orElseThrow();
             reservation.setExpiresAt(LocalDateTime.now().minusMinutes(1));
-            reservation.getBookCopy().setBookStatus(currentStatus);
+            reservation.getBookCopy().setBookCopyStatus(currentStatus);
         });
         reservationService.expireReservations();
 
         assertThat(reservations.findById(dto.uuid()).orElseThrow().getReservationStatus())
                 .isEqualTo(ReservationStatus.EXPIRED);
-        assertThat(copies.findById(copyId).orElseThrow().getBookStatus())
-                .isEqualTo(currentStatus == BookStatus.RESERVED ? BookStatus.AVAILABLE : currentStatus);
+        assertThat(copies.findById(copyId).orElseThrow().getBookCopyStatus())
+                .isEqualTo(currentStatus == BookCopyStatus.RESERVED ? BookCopyStatus.AVAILABLE : currentStatus);
     }
 
     private UUID borrow() {
-        return loanService.createLoan(new CreateLoanRequest(createBook("Book", 1), createUser(), 7)).id();
+        return loanService.createLoan(new CreateLoanRequest(createBook("Book", 1), createReader(), 7)).id();
     }
 
     private UUID createBook(String title, int quantity) {
         return bookService.createBook(new CreateBookRequest(title, "Author", quantity, null, null, 100)).id();
     }
 
-    private long createUser() {
-        return userService.createUser(new CreateUserRequest("test", "password", "Test", "Reader", "reader@example.com")).id();
+    private UUID createReader() {
+        return createReader("test");
     }
 
-    private String loanJson(UUID bookId, long userId) {
-        return "{\"bookId\":\"%s\",\"userId\":%d,\"period\":7}".formatted(bookId, userId);
+    private UUID createReader(String username) {
+        return readerService.createReader(new CreateReaderRequest(username, "password", "Test", "Reader", "reader@example.com")).id();
+    }
+
+    private String loanJson(UUID bookId, UUID readerId) {
+        return "{\"bookId\":\"%s\",\"readerId\":\"%s\",\"period\":7}".formatted(bookId, readerId);
     }
 }

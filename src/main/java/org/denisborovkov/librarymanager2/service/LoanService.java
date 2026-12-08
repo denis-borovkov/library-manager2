@@ -5,18 +5,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.denisborovkov.librarymanager2.dto.loan.CreateLoanRequest;
 import org.denisborovkov.librarymanager2.dto.loan.LoanDTO;
 import org.denisborovkov.librarymanager2.dto.loan.UpdateLoanPeriodRequest;
-import org.denisborovkov.librarymanager2.enums.BookStatus;
-import org.denisborovkov.librarymanager2.enums.UserStatus;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
+import org.denisborovkov.librarymanager2.enums.ReaderStatus;
 import org.denisborovkov.librarymanager2.exception.*;
 import org.denisborovkov.librarymanager2.mappers.LoanMapper;
 import org.denisborovkov.librarymanager2.model.Book;
 import org.denisborovkov.librarymanager2.model.BookCopy;
 import org.denisborovkov.librarymanager2.model.Loan;
-import org.denisborovkov.librarymanager2.model.User;
+import org.denisborovkov.librarymanager2.model.Reader;
 import org.denisborovkov.librarymanager2.repository.BookCopyRepository;
 import org.denisborovkov.librarymanager2.repository.BookRepository;
 import org.denisborovkov.librarymanager2.repository.LoanRepository;
-import org.denisborovkov.librarymanager2.repository.UserRepository;
+import org.denisborovkov.librarymanager2.repository.ReaderRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -33,14 +33,14 @@ public class LoanService {
     private final LoanRepository loanRepository;
     private final BookRepository bookRepository;
     private final BookCopyRepository bookCopyRepository;
-    private final UserRepository userRepository;
+    private final ReaderRepository readerRepository;
     private final LoanMapper loanMapper;
 
     @Transactional
     public LoanDTO createLoan(CreateLoanRequest request) {
 
-        log.debug("Creating loan: bookId={}, userId={}, period={}",
-                request.bookId(), request.userId(), request.period());
+        log.debug("Creating loan: bookId={}, readerId={}, period={}",
+                request.bookId(), request.readerId(), request.period());
 
         Book book = bookRepository.findByIdForUpdate(request.bookId())
                 .orElseThrow(() -> {
@@ -48,37 +48,39 @@ public class LoanService {
                     return new BookNotFoundException();
                 });
 
-        User user = userRepository.findById(request.userId())
+        Reader reader = readerRepository.findById(request.readerId())
                 .orElseThrow(() -> {
-                    log.warn("Loan creation rejected: user not found, userId={}", request.userId());
-                    return new UserNotFoundException();
+                    log.warn("Loan creation rejected: reader not found, readerId={}", request.readerId());
+                    return new ReaderNotFoundException();
                 });
 
-        if (user.getUserStatus() != UserStatus.ACTIVE) {
-            log.warn("Loan creation rejected: userId={}, status={}", user.getId(), user.getUserStatus());
-            throw new InvalidUserStateException();
+        if (reader.getUserAccount().getReaderStatus() != ReaderStatus.ACTIVE) {
+            log.warn("Loan creation rejected: readerId={}, status={}",
+                    reader.getId(), reader.getUserAccount().getReaderStatus()
+            );
+            throw new InvalidReaderStateException();
         }
 
         BookCopy bookCopy = bookCopyRepository
-                .findFirstByBookIdAndBookStatus(book.getId(), BookStatus.AVAILABLE)
+                .findFirstByBookIdAndBookCopyStatus(book.getId(), BookCopyStatus.AVAILABLE)
                 .orElseThrow(() -> {
                     log.warn("Loan creation rejected: no available copies, bookId={}", book.getId());
                     return new BookCopyNotAvailableException();
                 });
 
-        bookCopy.setBookStatus(BookStatus.LOANED);
+        bookCopy.setBookCopyStatus(BookCopyStatus.LOANED);
 
         log.debug("Available book copy selected: copyId={}",
                 bookCopy.getId());
 
         LocalDateTime now = LocalDateTime.now();
 
-        Loan loan = loanMapper.toEntity(bookCopy, user, now, now.plusDays(request.period()));
+        Loan loan = loanMapper.toEntity(bookCopy, reader, now, now.plusDays(request.period()));
 
         Loan savedLoan = loanRepository.save(loan);
 
-        log.info("Loan saved: loanId={}, bookId={}, copyId={}, userId={}",
-                savedLoan.getId(), book.getId(), bookCopy.getId(), user.getId());
+        log.info("Loan saved: loanId={}, bookId={}, copyId={}, readerId={}",
+                savedLoan.getId(), book.getId(), bookCopy.getId(), reader.getId());
 
         return loanMapper.toDto(savedLoan);
     }
@@ -111,13 +113,13 @@ public class LoanService {
                 });
 
         loan.setReturnedAt(LocalDateTime.now());
-        bookCopy.setBookStatus(BookStatus.AVAILABLE);
+        bookCopy.setBookCopyStatus(BookCopyStatus.AVAILABLE);
 
         log.info(
-                "Loan returned: loanId={}, copyId={}, userId={}",
+                "Loan returned: loanId={}, copyId={}, readerId={}",
                 loan.getId(),
                 bookCopy.getId(),
-                loan.getUser().getId()
+                loan.getReader().getId()
         );
 
         return loanMapper.toDto(loan);

@@ -4,26 +4,24 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Year;
+import java.util.UUID;
 
 @Entity
 @Getter
 @Setter
-@Builder
 @NoArgsConstructor
-@AllArgsConstructor
 @Table(name = "book_metadata")
 public class BookMetadata {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private UUID id;
 
-    @Column(unique = true)
-    private String isbn;
-    private Integer pageCount;
-    private Year publicationYear;
-
+    @MapsId
     @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "book_id", nullable = false, unique = true)
+    @JoinColumn(name = "id")
     private Book book;
+
+    private String isbn;
+    private Year publicationYear;
+    private Integer pageCount;
 }

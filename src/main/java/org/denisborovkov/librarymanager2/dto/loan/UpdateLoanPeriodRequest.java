@@ -6,5 +6,5 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-public record UpdateLoanPeriodRequest(@NotNull UUID loanId,@NotNull @Min(1) @Max(30) Integer period) {
+public record UpdateLoanPeriodRequest(@NotNull UUID loanId, @NotNull @Min(1) @Max(30) Integer period) {
 }

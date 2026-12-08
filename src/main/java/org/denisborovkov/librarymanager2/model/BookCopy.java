@@ -6,7 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.denisborovkov.librarymanager2.enums.BookStatus;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
 
 @Entity
 @Table(name = "book_copies")
@@ -22,7 +22,7 @@ public class BookCopy {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private BookStatus bookStatus = BookStatus.AVAILABLE;
+    private BookCopyStatus bookCopyStatus = BookCopyStatus.AVAILABLE;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "book_id", nullable = false)

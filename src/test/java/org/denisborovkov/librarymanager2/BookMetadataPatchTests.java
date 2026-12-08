@@ -2,8 +2,8 @@ package org.denisborovkov.librarymanager2;
 
 import jakarta.persistence.EntityManager;
 import org.denisborovkov.librarymanager2.dto.book.CreateBookRequest;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataRequest;
-import org.denisborovkov.librarymanager2.enums.BookStatus;
+import org.denisborovkov.librarymanager2.dto.metadata.BookMetadataDTO;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
 import org.denisborovkov.librarymanager2.model.Book;
 import org.denisborovkov.librarymanager2.model.BookMetadata;
 import org.denisborovkov.librarymanager2.repository.BookRepository;
@@ -33,7 +33,7 @@ class BookMetadataPatchTests {
         assertThat(book.getBookMetadata().getPageCount()).isEqualTo(200);
         assertThat(book.getBookCopies()).hasSize(3).allSatisfy(copy -> {
             assertThat(copy.getBook()).isSameAs(book);
-            assertThat(copy.getBookStatus()).isEqualTo(BookStatus.AVAILABLE);
+            assertThat(copy.getBookCopyStatus()).isEqualTo(BookCopyStatus.AVAILABLE);
         });
     }
 
@@ -41,7 +41,7 @@ class BookMetadataPatchTests {
     void isbnOnlyPatchPreservesOtherFieldsAndCopies() {
         UUID publicId = createBook();
         var response = bookService.updateBookMetadata(
-                new UpdateMetadataRequest(publicId, "new-isbn", null, null));
+                publicId, new BookMetadataDTO("new-isbn", null, null));
         Book book = reload(publicId);
         BookMetadata metadata = book.getBookMetadata();
         assertThat(metadata.getIsbn()).isEqualTo("new-isbn");
@@ -56,7 +56,7 @@ class BookMetadataPatchTests {
     @Test
     void patchAppliesPublicationYearAndZeroPageCount() {
         UUID publicId = createBook();
-        bookService.updateBookMetadata(new UpdateMetadataRequest(publicId, null, Year.of(2020), 0));
+        bookService.updateBookMetadata(publicId, new BookMetadataDTO(null, Year.of(2020), 0));
         BookMetadata metadata = reload(publicId).getBookMetadata();
         assertThat(metadata.getIsbn()).isEqualTo("original-isbn");
         assertThat(metadata.getPublicationYear()).isEqualTo(Year.of(2020));
@@ -71,7 +71,7 @@ class BookMetadataPatchTests {
         bookRepository.saveAndFlush(book);
         UUID publicId = book.getId();
         entityManager.clear();
-        bookService.updateBookMetadata(new UpdateMetadataRequest(publicId, "added-isbn", null, 100));
+        bookService.updateBookMetadata(publicId, new BookMetadataDTO("added-isbn", null, 100));
         Book reloaded = reload(publicId);
         assertThat(reloaded.getBookMetadata().getIsbn()).isEqualTo("added-isbn");
         assertThat(reloaded.getBookMetadata().getBook()).isSameAs(reloaded);

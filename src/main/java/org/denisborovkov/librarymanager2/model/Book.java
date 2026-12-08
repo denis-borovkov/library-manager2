@@ -2,6 +2,7 @@ package org.denisborovkov.librarymanager2.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +11,6 @@ import java.util.UUID;
 @Entity
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Table(name = "books")
 public class Book {
@@ -26,6 +26,7 @@ public class Book {
 
     private String category;
 
+    @Setter(AccessLevel.NONE)
     @OneToMany(
             mappedBy = "book",
             cascade = CascadeType.ALL,
@@ -39,6 +40,17 @@ public class Book {
             orphanRemoval = true
     )
     private BookMetadata bookMetadata;
+
+    public int getTotalBookCopies() {
+        return bookCopies.size();
+    }
+
+    public long getAvailableBookCopies() {
+        return bookCopies.stream()
+                .filter(bookCopy ->
+                        bookCopy.getBookCopyStatus() == BookCopyStatus.AVAILABLE)
+                .count();
+    }
 
     public void setBookMetadata(BookMetadata metadata) {
         this.bookMetadata = metadata;

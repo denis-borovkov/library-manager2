@@ -1,7 +1,7 @@
 package org.denisborovkov.librarymanager2.repository;
 
 import jakarta.persistence.LockModeType;
-import org.denisborovkov.librarymanager2.enums.BookStatus;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
 import org.denisborovkov.librarymanager2.model.BookCopy;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,9 +14,9 @@ import java.util.UUID;
 @Repository
 public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<BookCopy> findFirstByBookIdAndBookStatus(
+    Optional<BookCopy> findFirstByBookIdAndBookCopyStatus(
             UUID bookId,
-            BookStatus bookStatus
+            BookCopyStatus bookCopyStatus
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

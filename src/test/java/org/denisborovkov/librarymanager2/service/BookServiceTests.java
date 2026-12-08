@@ -1,8 +1,8 @@
 package org.denisborovkov.librarymanager2.service;
 
 import org.denisborovkov.librarymanager2.dto.book.*;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataRequest;
-import org.denisborovkov.librarymanager2.enums.BookStatus;
+import org.denisborovkov.librarymanager2.dto.metadata.BookMetadataDTO;
+import org.denisborovkov.librarymanager2.enums.BookCopyStatus;
 import org.denisborovkov.librarymanager2.exception.BookNotFoundException;
 import org.denisborovkov.librarymanager2.mappers.*;
 import org.denisborovkov.librarymanager2.model.Book;
@@ -42,7 +42,7 @@ class BookServiceTests {
             Book book = invocation.getArgument(0);
             assertThat(book.getBookCopies()).hasSize(quantity).allSatisfy(copy -> {
                 assertThat(copy.getBook()).isSameAs(book);
-                assertThat(copy.getBookStatus()).isEqualTo(BookStatus.AVAILABLE);
+                assertThat(copy.getBookCopyStatus()).isEqualTo(BookCopyStatus.AVAILABLE);
             });
             assertThat(book.getBookMetadata().getBook()).isSameAs(book);
             assertThat(book.getBookMetadata().getPublicationYear()).isEqualTo(Year.of(2000));
@@ -68,8 +68,8 @@ class BookServiceTests {
         assertThatThrownBy(() -> {
             switch (operation) {
                 case "read" -> service.getBookDtoById(id);
-                case "update" -> service.updateBook(new UpdateBookRequest(id, "Title", "Author"));
-                case "metadata" -> service.updateBookMetadata(new UpdateMetadataRequest(id, null, null, 100));
+                case "update" -> service.updateBook(id, new UpdateBookRequest("Title", "Author"));
+                case "metadata" -> service.updateBookMetadata(id, new BookMetadataDTO(null, null, 100));
                 case "delete" -> service.deleteBook(id);
                 default -> throw new AssertionError(operation);
             }
@@ -80,20 +80,21 @@ class BookServiceTests {
 
     @Test
     void updatingBookPreservesIdentityMetadataAndCopies() {
+        UUID id = UUID.randomUUID();
         var mapper = new BookMapperImpl(new MetadataMapperImpl());
         Book book = mapper.toEntity(request(1));
-        book.setId(UUID.randomUUID());
+        book.setId(id);
         book.addCopy(new org.denisborovkov.librarymanager2.model.BookCopy());
         var metadata = book.getBookMetadata();
         var copy = book.getBookCopies().getFirst();
         when(books.findById(book.getId())).thenReturn(Optional.of(book));
-        var result = service.updateBook(new UpdateBookRequest(book.getId(), "New title", "New author"));
-        assertThat(result.bookDTO()).isEqualTo(new BookDTO(book.getId(), "New title", "New author"));
+        var result = service.updateBook(id, new UpdateBookRequest( "New title", "New author"));
+        assertThat(result).isEqualTo(new BookDTO(book.getId(), "New title", "New author", book.getTotalBookCopies(), book.getAvailableBookCopies()));
         assertThat(book.getBookMetadata()).isSameAs(metadata);
         assertThat(book.getBookCopies()).containsExactly(copy);
     }
 
     private CreateBookRequest request(int quantity) {
-        return new CreateBookRequest("Title", "Author", quantity, "isbn", Year.of(2000), 123);
+        return new CreateBookRequest("Title", "Author", quantity, "ISBN", Year.of(2000), 123);
     }
 }

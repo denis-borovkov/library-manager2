@@ -3,8 +3,7 @@ package org.denisborovkov.librarymanager2.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.denisborovkov.librarymanager2.dto.book.*;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataRequest;
-import org.denisborovkov.librarymanager2.dto.metadata.UpdateMetadataResponse;
+import org.denisborovkov.librarymanager2.dto.metadata.BookMetadataDTO;
 import org.denisborovkov.librarymanager2.exception.BookNotFoundException;
 import org.denisborovkov.librarymanager2.mappers.BookMapper;
 import org.denisborovkov.librarymanager2.mappers.MetadataMapper;
@@ -29,17 +28,17 @@ public class BookService {
     private final MetadataMapper metadataMapper;
 
     @Transactional
-    public CreateBookResponse createBook(CreateBookRequest request) {
+    public BookDTO createBook(CreateBookRequest request) {
         log.debug("Creating book: quantity={}", request.quantity());
 
         Book book = bookMapper.toEntity(request);
         createCopies(book, request.quantity());
         Book savedBook = bookRepository.save(book);
 
-        log.info("Book saved: publicId={}, quantity={}",
+        log.info("Book saved: uuid={}, quantity={}",
                 savedBook.getId(), request.quantity()
         );
-        return bookMapper.toCreateBookResponse(savedBook);
+        return bookMapper.toDto(savedBook);
     }
 
     @Transactional(readOnly = true)
@@ -51,37 +50,37 @@ public class BookService {
             return new BookNotFoundException();
         });
 
-        return bookMapper.toBookDto(book);
+        return bookMapper.toDto(book);
     }
 
     @Transactional(readOnly = true)
     public Page<BookDTO> getBooksPage(Pageable pageable) {
         log.debug("Fetching books: pageable={}", pageable);
-        return bookRepository.findAll(pageable).map(bookMapper::toBookDto);
+        return bookRepository.findAll(pageable).map(bookMapper::toDto);
     }
 
     @Transactional
-    public UpdateBookResponse updateBook(UpdateBookRequest request) {
-        log.debug("Updating book: id={}", request.id());
+    public BookDTO updateBook(UUID id, UpdateBookRequest request) {
+        log.debug("Updating book: id={}", id);
 
-        Book book = bookRepository.findById(request.id()).orElseThrow(() -> {
-            log.warn("Book not found for update: id={}", request.id());
+        Book book = bookRepository.findById(id).orElseThrow(() -> {
+            log.warn("Book not found for update: id={}", id);
             return new BookNotFoundException();
         });
 
-        bookMapper.updateEntityFromDto(request, book);
+        bookMapper.updateEntity(request, book);
 
-        log.info("Book updated: publicId={}", book.getId());
+        log.info("Book updated: uuid={}", book.getId());
 
-        return bookMapper.toUpdateBookResponse(book);
+        return bookMapper.toDto(book);
     }
 
     @Transactional
-    public UpdateMetadataResponse updateBookMetadata(UpdateMetadataRequest request) {
-        log.debug("Updating book metadata: publicId={}", request.publicId());
+    public BookMetadataDTO updateBookMetadata(UUID id, BookMetadataDTO request) {
+        log.debug("Updating book metadata: uuid={}", id);
 
-        Book book = bookRepository.findById(request.publicId()).orElseThrow(() -> {
-            log.warn("Book not found for metadata update: publicId={}", request.publicId());
+        Book book = bookRepository.findById(id).orElseThrow(() -> {
+            log.warn("Book not found for metadata update: uuid={}", id);
             return new BookNotFoundException();
         });
 
@@ -92,9 +91,9 @@ public class BookService {
             book.setBookMetadata(metadata);
         }
 
-        metadataMapper.updateMetadata(request, metadata);
-        log.info("Book metadata updated: publicId={}", book.getId());
-        return metadataMapper.toUpdateMetadataResponse(metadata);
+        metadataMapper.updateEntity(request, metadata);
+        log.info("Book metadata updated: uuid={}", book.getId());
+        return metadataMapper.toDto(metadata);
     }
 
     @Transactional
@@ -112,7 +111,7 @@ public class BookService {
 
     private void createCopies(Book book, int quantity) {
         if (quantity < 0) {
-            log.warn("Book creation rejected: quantity={}", quantity);
+            log.warn("Book copy creation rejected: quantity={}", quantity);
             throw new IllegalArgumentException(
                     "Quantity cannot be negative");
         }

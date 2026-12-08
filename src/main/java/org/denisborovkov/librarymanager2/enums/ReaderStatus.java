@@ -1,5 +1,5 @@
 package org.denisborovkov.librarymanager2.enums;
 
-public enum UserStatus {
+public enum ReaderStatus {
     ACTIVE, INACTIVE, DELETED
 }

@@ -29,7 +29,7 @@ public class BookReservation {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    private Reader reader;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "book_copy_id", nullable = false)
@@ -45,8 +45,8 @@ public class BookReservation {
     @Column(nullable = false)
     private LocalDateTime expiresAt;
 
-    public BookReservation(User user, BookCopy bookCopy, LocalDateTime now) {
-        this.user = Objects.requireNonNull(user);
+    public BookReservation(Reader reader, BookCopy bookCopy, LocalDateTime now) {
+        this.reader = Objects.requireNonNull(reader);
         this.bookCopy = Objects.requireNonNull(bookCopy);
         this.reservationStatus = ReservationStatus.ACTIVE;
         this.createdAt = now;

@@ -39,7 +39,7 @@ class LibraryManager2ApplicationTests {
 
     @Test
     void returnedUuidSupportsReadUpdateMetadataAndDelete() throws Exception {
-        String body = mvc.perform(post("/api/books/create").contentType(MediaType.APPLICATION_JSON)
+        String body = mvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Book","author":"Author","quantity":2,"pageCount":150}
                                 """))
@@ -47,17 +47,17 @@ class LibraryManager2ApplicationTests {
         String publicId = objectMapper.readTree(body).get("id").asString();
         mvc.perform(get("/api/books/{id}", publicId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(publicId));
-        mvc.perform(patch("/api/books/update").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/api/books/{id}", publicId).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"id":"%s","title":"Updated","author":"Author"}
-                                """.formatted(publicId)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.bookDTO.title").value("Updated"));
-        mvc.perform(patch("/api/books/metadata/update").contentType(MediaType.APPLICATION_JSON)
+                                {"title":"Updated","author":"Author"}
+                                """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Updated"));
+        mvc.perform(patch("/api/metadata/metadata/{id}", publicId).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"publicId":"%s","pageCount":250}
-                                """.formatted(publicId)))
+                                {"pageCount":250}
+                                """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.pageCount").value(250));
-        mvc.perform(delete("/api/books/delete/{id}", publicId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/books/{id}", publicId)).andExpect(status().isNoContent());
         mvc.perform(get("/api/books/{id}", publicId)).andExpect(status().isNotFound());
         entityManager.flush();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM book_metadata", Long.class)).isZero();
@@ -66,7 +66,7 @@ class LibraryManager2ApplicationTests {
 
     @Test
     void negativeQuantityReturnsBadRequest() throws Exception {
-        mvc.perform(post("/api/books/create").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Book","author":"Author","quantity":-1,"pageCount":100}
                                 """))
@@ -80,7 +80,7 @@ class LibraryManager2ApplicationTests {
 
     @Test
     void missingQuantityReturnsBadRequest() throws Exception {
-        mvc.perform(post("/api/books/create").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Book","author":"Author","pageCount":100}
                                 """))
